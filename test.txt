@@ -1,0 +1,726 @@
+
+# Лабораторна робота №6
+# Сервіс скорочення посилань на Express.js
+# Виконала: Вероніка Старецька
+# Інструкція з тестування та підготовки до захисту
+
+# ==========================================
+# 0. ПІДГОТОВКА ДО ТЕСТУВАННЯ
+# ==========================================
+
+# Відкрити Git Bash.
+# Перейти до папки проєкту:
+
+cd ~/lab6-url-shortener
+
+# Запустити контейнери:
+
+docker compose up -d
+
+# Перевірити стан контейнерів:
+
+docker compose ps
+
+# Відкрити у браузері Swagger UI:
+# http://localhost:8080/docs/
+
+# Try it out - дозволяє вводити дані запиту.
+# Execute - надсилає запит на сервер.
+# Code - код стану HTTP-відповіді.
+# Response body - тіло відповіді сервера.
+# Response headers - заголовки відповіді.
+# Curl - готова команда для Git Bash.
+
+# Усі команди curl нижче можна виконувати в Git Bash.
+# Рядки, які починаються з #, є поясненнями.
+# Виконувати їх як команди не потрібно.
+
+# ==========================================
+# 1. ПЕРЕВІРКА СТАНУ СЕРВЕРА (HEALTH)
+# ==========================================
+
+# ---------- 200: сервер працює ----------
+
+# Swagger:
+# 1. Знайти розділ Health.
+# 2. Відкрити GET /health.
+# 3. Натиснути Try it out.
+# 4. Натиснути Execute.
+# 5. Перевірити код 200.
+# 6. У відповіді має бути:
+# {"status":"ok","database":"connected"}
+
+# Git Bash:
+
+curl -i http://localhost:8080/health
+
+# ==========================================
+# 2. СТВОРЕННЯ ПОСИЛАННЯ (POST)
+# ==========================================
+
+# ---------- 201: створення з власним кодом ----------
+
+# Swagger:
+# 1. Знайти зелений блок POST /api/links.
+# 2. Натиснути Try it out.
+# 3. У Request body видалити старий JSON.
+# 4. Вставити:
+
+# {
+#   "originalUrl": "https://www.google.com",
+#   "alias": "google2"
+# }
+
+# 5. Натиснути Execute.
+# 6. Перевірити код 201.
+# 7. У відповіді з'явиться створене посилання.
+# 8. Поле code має містити google2.
+# 9. Поле clicks має дорівнювати 0.
+
+# Git Bash:
+
+curl -i -X POST http://localhost:8080/api/links -H "Content-Type: application/json" -d '{"originalUrl":"https://www.google.com","alias":"google2"}'
+
+# ---------- 201: автоматична генерація коду ----------
+
+# Swagger:
+# 1. Відкрити POST /api/links.
+# 2. Натиснути Try it out, якщо поля неактивні.
+# 3. У Request body вставити:
+
+# {
+#   "originalUrl": "https://www.wikipedia.org"
+# }
+
+# 4. Натиснути Execute.
+# 5. Перевірити код 201.
+# 6. Сервер сам створить короткий код із 6 символів.
+# Поле alias не вказуємо.
+
+# Git Bash:
+
+curl -i -X POST http://localhost:8080/api/links -H "Content-Type: application/json" -d '{"originalUrl":"https://www.wikipedia.org"}'
+
+# ---------- 400: неправильні дані ----------
+
+# Swagger:
+# 1. Відкрити POST /api/links.
+# 2. У Request body вставити порожній об'єкт:
+
+# {}
+
+# 3. Натиснути Execute.
+# 4. Очікуємо код 400.
+# Причина: відсутнє обов'язкове поле originalUrl.
+# Якщо Swagger блокує запит, використати Git Bash.
+
+# Git Bash:
+
+curl -i -X POST http://localhost:8080/api/links -H "Content-Type: application/json" -d '{}'
+
+# ---------- 409: такий код вже існує ----------
+
+# Swagger:
+# 1. Відкрити POST /api/links.
+# 2. Вставити JSON із вже існуючим кодом:
+
+# {
+#   "originalUrl": "https://www.google.com",
+#   "alias": "google2"
+# }
+
+# 3. Натиснути Execute.
+# 4. Очікуємо код 409.
+# Причина: код google2 вже є в базі даних.
+# Спочатку потрібно створити google2 через POST 201.
+
+# Git Bash:
+
+curl -i -X POST http://localhost:8080/api/links -H "Content-Type: application/json" -d '{"originalUrl":"https://www.google.com","alias":"google2"}'
+
+# ---------- 415: неправильний тип даних ----------
+
+# Swagger:
+# У нашій специфікації передбачено application/json.
+# Swagger не дозволяє звичайним способом
+# надіслати text/plain замість JSON.
+# Тому використовуємо Git Bash.
+
+# Git Bash:
+
+curl -i -X POST http://localhost:8080/api/links -H "Content-Type: text/plain" -d 'hello'
+
+# Очікуємо код 415.
+# Причина: сервер приймає JSON, а не звичайний текст.
+
+# ==========================================
+# 3. ОТРИМАННЯ ВСІХ ПОСИЛАНЬ (GET)
+# ==========================================
+
+# ---------- 200: список усіх посилань ----------
+
+# Swagger:
+# 1. Знайти синій блок GET /api/links.
+# 2. Натиснути Try it out.
+# 3. Натиснути Execute.
+# 4. Перевірити код 200.
+# 5. У Response body буде список усіх посилань.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links
+
+# ==========================================
+# 4. ОТРИМАННЯ ОДНОГО ПОСИЛАННЯ (GET)
+# ==========================================
+
+# ---------- 200: посилання знайдено ----------
+
+# Swagger:
+# 1. Відкрити GET /api/links/{code}.
+# 2. Натиснути Try it out.
+# 3. У полі code ввести google2.
+# 4. Натиснути Execute.
+# 5. Перевірити код 200.
+# 6. Переглянути інформацію про посилання.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links/google2
+
+# ---------- 400: неправильний короткий код ----------
+
+# Swagger:
+# 1. Відкрити GET /api/links/{code}.
+# 2. Натиснути Try it out.
+# 3. У полі code ввести ab.
+# 4. Натиснути Execute.
+# Swagger блокує запит, бо код закороткий.
+# Допустима довжина коду - від 3 до 20 символів.
+# Для отримання відповіді сервера використовуємо curl.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links/ab
+
+# Очікуємо код 400.
+
+# ---------- 404: посилання не знайдено ----------
+
+# Swagger:
+# 1. Відкрити GET /api/links/{code}.
+# 2. У полі code ввести notfound123.
+# 3. Натиснути Execute.
+# 4. Перевірити код 404.
+# Причина: такого посилання немає в базі.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links/notfound123
+
+# ==========================================
+# 5. РЕДАГУВАННЯ ПОСИЛАННЯ (PATCH)
+# ==========================================
+
+# ---------- 200: успішне редагування ----------
+
+# Swagger:
+# 1. Відкрити PATCH /api/links/{code}.
+# 2. Натиснути Try it out.
+# 3. У полі code ввести google2.
+# 4. У Request body вставити:
+
+# {
+#   "originalUrl": "https://www.wikipedia.org"
+# }
+
+# 5. Натиснути Execute.
+# 6. Перевірити код 200.
+# 7. Оригінальна адреса зміниться на Вікіпедію.
+# Короткий код залишиться незмінним.
+
+# Git Bash:
+
+curl -i -X PATCH http://localhost:8080/api/links/google2 -H "Content-Type: application/json" -d '{"originalUrl":"https://www.wikipedia.org"}'
+
+# ---------- 400: неправильний код ----------
+
+# Swagger:
+# 1. Відкрити PATCH /api/links/{code}.
+# 2. У полі code ввести ab.
+# 3. У Request body залишити JSON з Вікіпедією.
+# 4. Натиснути Execute.
+# Swagger заблокує неправильний код.
+# Тому перевіряємо відповідь сервера через Git Bash.
+
+# Git Bash:
+
+curl -i -X PATCH http://localhost:8080/api/links/ab -H "Content-Type: application/json" -d '{"originalUrl":"https://www.wikipedia.org"}'
+
+# Очікуємо код 400.
+
+# ---------- 404: посилання не знайдено ----------
+
+# Swagger:
+# 1. Відкрити PATCH /api/links/{code}.
+# 2. У полі code ввести notfound123.
+# 3. У Request body вставити:
+
+# {
+#   "originalUrl": "https://www.wikipedia.org"
+# }
+
+# 4. Натиснути Execute.
+# 5. Перевірити код 404.
+
+# Git Bash:
+
+curl -i -X PATCH http://localhost:8080/api/links/notfound123 -H "Content-Type: application/json" -d '{"originalUrl":"https://www.wikipedia.org"}'
+
+# ---------- 415: неправильний тип даних ----------
+
+# Swagger:
+# У Swagger передбачено надсилання JSON.
+# Для надсилання звичайного тексту використовуємо curl.
+
+# Git Bash:
+
+curl -i -X PATCH http://localhost:8080/api/links/google2 -H "Content-Type: text/plain" -d 'hello'
+
+# Очікуємо код 415.
+
+# ==========================================
+# 6. ПЕРЕНАПРАВЛЕННЯ (REDIRECT)
+# ==========================================
+
+# ---------- 302: успішне перенаправлення ----------
+
+# Swagger:
+# 1. Знайти розділ Redirect.
+# 2. Відкрити GET /{code}.
+# 3. Натиснути Try it out.
+# 4. У полі code ввести google2.
+# 5. Натиснути Execute.
+# Swagger може автоматично перейти за адресою.
+# Тому для перегляду самого коду 302
+# використовуємо Git Bash.
+
+# Git Bash:
+
+curl -i http://localhost:8080/google2
+
+# Очікуємо:
+# HTTP/1.1 302 Found
+# Location: https://www.wikipedia.org
+# Cache-Control: no-store
+
+# Location - адреса, на яку перенаправляє сервер.
+
+# ---------- 400: неправильний короткий код ----------
+
+# Swagger:
+# 1. Відкрити GET /{code}.
+# 2. У полі code ввести ab.
+# 3. Натиснути Execute.
+# Swagger заблокує запит через неправильну довжину.
+# Тому використовуємо Git Bash.
+
+# Git Bash:
+
+curl -i http://localhost:8080/ab
+
+# Очікуємо код 400.
+
+# ---------- 404: посилання не знайдено ----------
+
+# Swagger:
+# 1. Відкрити GET /{code}.
+# 2. У полі code ввести notfound123.
+# 3. Натиснути Execute.
+# 4. Перевірити код 404.
+
+# Git Bash:
+
+curl -i http://localhost:8080/notfound123
+
+# ==========================================
+# 7. ПЕРЕВІРКА ЛІЧИЛЬНИКА ПЕРЕХОДІВ
+# ==========================================
+
+# 1. У Swagger відкрити GET /api/links/{code}.
+# 2. Ввести google2.
+# 3. Натиснути Execute.
+# 4. Запам'ятати значення clicks.
+# 5. Відкрити нову вкладку браузера.
+# 6. Ввести http://localhost:8080/google2
+# 7. Браузер має перенаправити на Вікіпедію.
+# 8. Повернутися у Swagger.
+# 9. Повторити GET /api/links/{code}.
+# 10. Перевірити, що clicks збільшився.
+
+# Git Bash - переглянути поточне значення:
+
+curl -i http://localhost:8080/api/links/google2
+
+# Виконати перехід:
+
+curl -i http://localhost:8080/google2
+
+# Повторно перевірити лічильник:
+
+curl -i http://localhost:8080/api/links/google2
+
+# Значення clicks має збільшитися на 1
+# після одного запиту на перенаправлення.
+
+# ==========================================
+# 8. ПЕРЕВІРКА БЕЗ БАЗИ ДАНИХ
+# ==========================================
+
+# У Git Bash зупинити тільки базу даних:
+
+docker compose stop db
+
+# Сервер Express.js залишається запущеним.
+
+# ---------- 503: база даних недоступна ----------
+
+# Swagger:
+# 1. Відкрити GET /health.
+# 2. Натиснути Try it out.
+# 3. Натиснути Execute.
+# 4. Перевірити код 503.
+# Очікувана відповідь:
+# {"status":"error","database":"disconnected"}
+
+# Git Bash:
+
+curl -i http://localhost:8080/health
+
+# ---------- POST 500 ----------
+
+# Swagger:
+# 1. Відкрити POST /api/links.
+# 2. Натиснути Try it out.
+# 3. У Request body вставити:
+
+# {
+#   "originalUrl": "https://www.wikipedia.org",
+#   "alias": "wiki"
+# }
+
+# 4. Натиснути Execute.
+# 5. Перевірити код 500.
+
+# Git Bash:
+
+curl -i -X POST http://localhost:8080/api/links -H "Content-Type: application/json" -d '{"originalUrl":"https://www.wikipedia.org","alias":"wiki"}'
+
+# ---------- GET усіх посилань 500 ----------
+
+# Swagger:
+# 1. Відкрити GET /api/links.
+# 2. Натиснути Try it out.
+# 3. Натиснути Execute.
+# 4. Перевірити код 500.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links
+
+# ---------- GET одного посилання 500 ----------
+
+# Swagger:
+# 1. Відкрити GET /api/links/{code}.
+# 2. Натиснути Try it out.
+# 3. У полі code ввести google2.
+# 4. Натиснути Execute.
+# 5. Перевірити код 500.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links/google2
+
+# ---------- PATCH 500 ----------
+
+# Swagger:
+# 1. Відкрити PATCH /api/links/{code}.
+# 2. Натиснути Try it out.
+# 3. У полі code ввести google2.
+# 4. У Request body вставити:
+
+# {
+#   "originalUrl": "https://www.wikipedia.org"
+# }
+
+# 5. Натиснути Execute.
+# 6. Перевірити код 500.
+
+# Git Bash:
+
+curl -i -X PATCH http://localhost:8080/api/links/google2 -H "Content-Type: application/json" -d '{"originalUrl":"https://www.wikipedia.org"}'
+
+# ---------- DELETE 500 ----------
+
+# Swagger:
+# 1. Відкрити DELETE /api/links/{code}.
+# 2. Натиснути Try it out.
+# 3. У полі code ввести google2.
+# 4. Натиснути Execute.
+# 5. Перевірити код 500.
+
+# Git Bash:
+
+curl -i -X DELETE http://localhost:8080/api/links/google2
+
+# ---------- REDIRECT 500 ----------
+
+# Swagger:
+# 1. Відкрити GET /{code}.
+# 2. Натиснути Try it out.
+# 3. У полі code ввести google2.
+# 4. Натиснути Execute.
+# 5. Перевірити код 500.
+
+# Git Bash:
+
+curl -i http://localhost:8080/google2
+
+# ---------- Відновлення бази даних ----------
+
+# Git Bash:
+
+docker compose start db
+
+docker compose ps
+
+# Дочекатися готовності бази даних.
+
+# Swagger:
+# 1. Відкрити GET /health.
+# 2. Натиснути Execute.
+# 3. Перевірити код 200.
+# База даних знову підключена.
+
+# Git Bash:
+
+curl -i http://localhost:8080/health
+
+# ==========================================
+# 9. ВИДАЛЕННЯ ПОСИЛАННЯ (DELETE)
+# ==========================================
+
+# ---------- 400: неправильний код ----------
+
+# Swagger:
+# 1. Відкрити червоний блок DELETE /api/links/{code}.
+# 2. Натиснути Try it out.
+# 3. У полі code ввести ab.
+# 4. Натиснути Execute.
+# Swagger заблокує неправильний код.
+# Тому використовуємо Git Bash.
+
+# Git Bash:
+
+curl -i -X DELETE http://localhost:8080/api/links/ab
+
+# Очікуємо код 400.
+
+# ---------- 404: посилання не знайдено ----------
+
+# Swagger:
+# 1. Відкрити DELETE /api/links/{code}.
+# 2. У полі code ввести notfound123.
+# 3. Натиснути Execute.
+# 4. Перевірити код 404.
+
+# Git Bash:
+
+curl -i -X DELETE http://localhost:8080/api/links/notfound123
+
+# ---------- 204: успішне видалення ----------
+
+# Swagger:
+# 1. Відкрити DELETE /api/links/{code}.
+# 2. У полі code ввести google2.
+# 3. Натиснути Execute.
+# 4. Перевірити код 204.
+# Тіло відповіді має бути порожнім.
+
+# Git Bash:
+
+curl -i -X DELETE http://localhost:8080/api/links/google2
+
+# ---------- Підтвердження видалення ----------
+
+# Swagger:
+# 1. Відкрити GET /api/links/{code}.
+# 2. У полі code ввести google2.
+# 3. Натиснути Execute.
+# 4. Перевірити код 404.
+# Це підтверджує, що посилання видалено.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links/google2
+
+# ==========================================
+# 10. ЗБЕРЕЖЕННЯ ДАНИХ ПІСЛЯ ПЕРЕЗАПУСКУ
+# ==========================================
+
+# ---------- Створення посилання ----------
+
+# Swagger:
+# 1. Відкрити POST /api/links.
+# 2. Натиснути Try it out.
+# 3. У Request body вставити:
+
+# {
+#   "originalUrl": "https://github.com",
+#   "alias": "persist123"
+# }
+
+# 4. Натиснути Execute.
+# 5. Перевірити код 201.
+
+# Git Bash:
+
+curl -i -X POST http://localhost:8080/api/links -H "Content-Type: application/json" -d '{"originalUrl":"https://github.com","alias":"persist123"}'
+
+# Якщо persist123 вже існує, повторно не створювати
+# або використати інший вільний короткий код.
+
+# ---------- Збільшення лічильника ----------
+
+# Відкрити у браузері:
+# http://localhost:8080/persist123
+
+# Або виконати в Git Bash:
+
+curl -i http://localhost:8080/persist123
+
+# ---------- Дані до перезапуску ----------
+
+# Swagger:
+# 1. Відкрити GET /api/links.
+# 2. Натиснути Try it out.
+# 3. Натиснути Execute.
+# 4. Перевірити код 200.
+# 5. Запам'ятати посилання, дати та clicks.
+# 6. Зробити скриншот.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links
+
+# ---------- Перезапуск Docker ----------
+
+# Зупинити та видалити контейнери:
+
+docker compose down
+
+# УВАГА: не використовувати параметр -v,
+# бо він видаляє том із даними.
+
+# Повторно запустити контейнери:
+
+docker compose up -d
+
+# Перевірити стан контейнерів:
+
+docker compose ps
+
+# ---------- Дані після перезапуску ----------
+
+# Swagger:
+# 1. Оновити сторінку http://localhost:8080/docs/
+# 2. Відкрити GET /api/links.
+# 3. Натиснути Try it out.
+# 4. Натиснути Execute.
+# 5. Перевірити код 200.
+# 6. Порівняти дані до та після перезапуску.
+# 7. Зробити скриншот.
+
+# Git Bash:
+
+curl -i http://localhost:8080/api/links
+
+# Усі посилання, дати створення та лічильники
+# мають залишитися незмінними.
+# Це підтверджує роботу тому postgres_data.
+
+# ==========================================
+# 11. ШПАРГАЛКА ДО ЗАХИСТУ
+# ==========================================
+
+# HTTP-МЕТОДИ:
+
+# GET - отримати інформацію.
+# POST - створити нове посилання.
+# PATCH - частково змінити посилання.
+# DELETE - видалити посилання.
+
+# КОДИ СТАНУ HTTP:
+
+# 200 - запит успішно виконано.
+# 201 - новий ресурс створено.
+# 204 - успішно виконано, тіло відповіді порожнє.
+# 302 - тимчасове перенаправлення.
+# 400 - неправильні дані запиту.
+# 404 - ресурс не знайдено.
+# 409 - конфлікт, короткий код вже існує.
+# 415 - непідтримуваний тип даних.
+# 500 - внутрішня помилка сервера.
+# 503 - сервіс тимчасово недоступний.
+
+# ЗНАЧЕННЯ ПОЛІВ:
+
+# originalUrl - оригінальна довга адреса.
+# alias - бажаний короткий код.
+# code - короткий код посилання.
+# shortUrl - готове коротке посилання.
+# createdAt - дата та час створення.
+# clicks - кількість переходів.
+
+# ПАРАМЕТРИ CURL:
+
+# curl - програма для надсилання HTTP-запитів.
+# -i - показати заголовки та код відповіді.
+# -X - явно вказати HTTP-метод.
+# -H - додати заголовок запиту.
+# -d - передати тіло запиту.
+# Content-Type - тип даних запиту.
+# application/json - дані у форматі JSON.
+# text/plain - звичайний текст.
+# localhost:8080 - адреса нашого сервера.
+
+# SWAGGER UI:
+
+# Swagger UI - інтерактивна документація API.
+# OpenAPI - специфікація, яка описує API.
+# Try it out - увімкнути режим тестування.
+# Execute - виконати запит.
+# Parameters - параметри запиту.
+# Request body - дані, які надсилаємо серверу.
+# Response body - дані, які повертає сервер.
+# Response headers - заголовки відповіді.
+
+# ВАЖЛИВО ПІД ЧАС ЗАХИСТУ:
+
+# Для успішних GET, PATCH, DELETE та Redirect
+# посилання з відповідним кодом має існувати.
+
+# Якщо google2 видалено, спочатку створити його
+# через POST /api/links.
+
+# Для 409 використовувати вже існуючий код.
+# Для 404 використовувати неіснуючий код.
+# Для 400 використовувати неправильні дані.
+# Для 415 надсилати text/plain замість JSON.
+# Для 500 зупинити базу даних PostgreSQL.
+# Для 503 перевірити health із вимкненою базою.
+
+# Після тестування помилок бази даних
+# обов'язково відновити її роботу:
+
+docker compose start db
