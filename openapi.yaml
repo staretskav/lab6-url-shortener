@@ -1,0 +1,340 @@
+
+openapi: 3.0.3
+
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: API for creating and managing short links.
+
+servers:
+  - url: http://localhost:8080
+
+tags:
+  - name: Links
+    description: Short link management
+  - name: Redirect
+    description: Redirect to original URL
+  - name: Health
+    description: Service health check
+
+security: []
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Check service health
+      operationId: checkHealth
+      responses:
+        '200':
+          description: Database is connected
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  database:
+                    type: string
+                    enum: [connected]
+        '503':
+          description: Database is unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status:
+                    type: string
+                    enum: [error]
+                  database:
+                    type: string
+                    enum: [disconnected]
+
+  /api/links:
+    post:
+      tags:
+        - Links
+      summary: Create a short link
+      operationId: createLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLink'
+      responses:
+        '201':
+          description: Short link created
+          headers:
+            Location:
+              description: Address of the created resource
+              schema:
+                type: string
+              example: /api/links/google
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    get:
+      tags:
+        - Links
+      summary: Get all short links
+      operationId: getAllLinks
+      responses:
+        '200':
+          description: List of short links
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Link'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/links/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+
+    get:
+      tags:
+        - Links
+      summary: Get information about a short link
+      operationId: getLink
+      responses:
+        '200':
+          description: Short link information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    patch:
+      tags:
+        - Links
+      summary: Update original URL
+      operationId: updateLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLink'
+      responses:
+        '200':
+          description: Short link updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - Links
+      summary: Delete a short link
+      operationId: deleteLink
+      responses:
+        '204':
+          description: Short link deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /{code}:
+    get:
+      tags:
+        - Redirect
+      summary: Redirect to original URL
+      operationId: redirectLink
+      parameters:
+        - $ref: '#/components/parameters/Code'
+      responses:
+        '302':
+          description: Temporary redirect
+          headers:
+            Location:
+              description: Original URL
+              schema:
+                type: string
+                format: uri
+              example: https://www.google.com
+            Cache-Control:
+              description: Prevent redirect caching
+              schema:
+                type: string
+                enum: [no-store]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      description: Unique short code
+      schema:
+        $ref: '#/components/schemas/ShortCode'
+
+  schemas:
+    ShortCode:
+      type: string
+      minLength: 3
+      maxLength: 20
+      pattern: '^[a-zA-Z0-9_-]{3,20}$'
+      example: google
+
+    OriginalUrl:
+      type: string
+      format: uri
+      pattern: '^https?://'
+      description: Valid absolute HTTP or HTTPS URL
+      example: https://www.google.com
+
+    CreateLink:
+      type: object
+      additionalProperties: false
+      required:
+        - originalUrl
+      properties:
+        originalUrl:
+          $ref: '#/components/schemas/OriginalUrl'
+        alias:
+          description: Optional custom code. Reserved codes are api, docs and health.
+          allOf:
+            - $ref: '#/components/schemas/ShortCode'
+          not:
+            enum: [api, docs, health]
+
+    UpdateLink:
+      type: object
+      additionalProperties: false
+      required:
+        - originalUrl
+      properties:
+        originalUrl:
+          $ref: '#/components/schemas/OriginalUrl'
+
+    Link:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - originalUrl
+        - shortUrl
+        - createdAt
+        - clicks
+      properties:
+        code:
+          allOf:
+            - $ref: '#/components/schemas/ShortCode'
+          readOnly: true
+        originalUrl:
+          $ref: '#/components/schemas/OriginalUrl'
+        shortUrl:
+          type: string
+          format: uri
+          readOnly: true
+          example: http://localhost:8080/google
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          example: '2026-11-28T13:15:00Z'
+        clicks:
+          type: integer
+          minimum: 0
+          readOnly: true
+          example: 0
+
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: Invalid original URL
+
+  responses:
+    BadRequest:
+      description: Invalid input data or short code
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Invalid input data
+
+    NotFound:
+      description: Short link not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Link not found
+
+    Conflict:
+      description: Alias already exists
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Alias already exists
+
+    UnsupportedMediaType:
+      description: Content-Type must be application/json
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Content-Type must be application/json
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Internal server error
